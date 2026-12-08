@@ -1,0 +1,43 @@
+name: Public Explorer Site Integrity
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  static-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify published files and public-only dataset
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, re
+          from pathlib import Path
+          html=Path('index.html').read_text(encoding='utf-8')
+          raw=Path('data.json').read_text(encoding='utf-8')
+          payload=json.loads(raw)
+          m=re.search(r'<script type="application/json" id="publicData">(?s:(.*?))</script>',html)
+          assert m, "Embedded site data missing"
+          assert json.loads(m.group(1))==payload, "Site and data.json differ"
+          assert payload['release_status']=='EXPERIMENTAL_PUBLIC_BETA'
+          assert len(payload['works'])==27
+          assert sum(len(w['elements']) for w in payload['works'])==202
+          assert len(payload['relations'])==3
+          assert len(payload['element_trails']['edges'])==4
+          assert 'const defs=[["maps","Research Maps"],["works","Works"],["relationships","Relationships"]];' in html
+          assert 'show("maps");' in html
+          for text in (html,raw):
+              for forbidden in (
+                  'source-pdfs/', 'github.com/jooyeolkim1990',
+                  'work/element-lineage-20261029','audit_overlay',
+                  'file:///','/mnt/data/','github_blob_sha',
+                  'private-repo','source_reference','R3_EVIDENCE_TRACES'):
+                  assert forbidden.lower() not in text.lower(), forbidden
+          print('Public Explorer static integrity and privacy assertions PASS')
+          PY
