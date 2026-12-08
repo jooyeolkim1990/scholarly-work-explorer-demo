@@ -22,7 +22,7 @@ jobs:
           html=Path('index.html').read_text(encoding='utf-8')
           raw=Path('data.json').read_text(encoding='utf-8')
           payload=json.loads(raw)
-          m=re.search(r'<script type="application/json" id="publicData">([\\s\\S]*?)</script>',html)
+          m=re.search(r'<script type="application/json" id="publicData">(?s:(.*?))</script>',html)
           assert m, "Embedded site data missing"
           assert json.loads(m.group(1))==payload, "Site and data.json differ"
           assert payload['release_status']=='EXPERIMENTAL_PUBLIC_BETA'
